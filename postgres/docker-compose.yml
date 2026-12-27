@@ -2,7 +2,11 @@ services:
 
   #PostgreSQL Service
   docker_postgres:
-    image: ${DB_IMAGE}
+    build:
+      context: .
+      args:
+        DB_IMAGE: ${DB_IMAGE}
+    image: docker_postgres:postgis
     container_name: ${DB_CONTAINER_NAME}
     restart: unless-stopped
     tty: true

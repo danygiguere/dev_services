@@ -4,7 +4,9 @@
 
 1. Make sure you have Docker installed on your computer.
 2. Run `cp .env.example .env` and add your credentials and specifications.
-3. Make sure Docker is up and run: `docker compose up -d`
+3. Make sure Docker is up and run: `docker compose up -d --build`
+
+The image is `DB_IMAGE` plus PostGIS (see `Dockerfile`). A database only gets it with `create extension postgis`.
 
 ### Commands
 
