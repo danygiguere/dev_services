@@ -1,6 +1,6 @@
 # Dev Services
 
-Docker-based local development services: **MySQL** and **PostgreSQL** databases, plus **Mailpit** for catching outgoing emails.
+Docker-based local development services: **MySQL** and **PostgreSQL** databases, plus **Mailpit** for catching outgoing emails and **Texts** for catching text messages (SMS).
 
 ## Why a dockerized database instead of an in-memory one (like H2)?
 
@@ -20,6 +20,7 @@ Docker-based local development services: **MySQL** and **PostgreSQL** databases,
 | `mysql/` | MySQL container setup with `docker-compose.yml`, `.env.example`, and `my.cnf` |
 | `postgres/` | PostgreSQL container setup with `docker-compose.yml` and `.env.example` |
 | `mailpit/` | Mailpit local email catcher (SMTP + web UI) with `docker-compose.yml` and `.env.example` |
+| `texts/` | Local text message catcher (Twilio-like API + web UI) with `docker-compose.yml` and `.env.example` |
 
 ## Quick start
 
@@ -50,7 +51,15 @@ cp .env.example .env
 docker compose up -d
 ```
 
-Mailpit exposes SMTP on `localhost:1025` and the web UI on `http://localhost:8025` by default.
+Or:
+
+```bash
+cd texts
+cp .env.example .env
+docker compose up -d
+```
+
+Mailpit exposes SMTP on `localhost:1025` and the web UI on `http://localhost:8025` by default. Texts has its API and web UI on `http://localhost:8026`.
 
 ## Common commands
 
@@ -62,3 +71,4 @@ Mailpit exposes SMTP on `localhost:1025` and the web UI on `http://localhost:802
 - MySQL: [`mysql/README.md`](./mysql/README.md)
 - PostgreSQL: [`postgres/README.md`](./postgres/README.md)
 - Mailpit: [`mailpit/README.md`](./mailpit/README.md)
+- Texts: [`texts/README.md`](./texts/README.md)

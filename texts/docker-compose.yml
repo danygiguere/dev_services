@@ -1,0 +1,25 @@
+services:
+  texts:
+    image: node:24-alpine
+    container_name: texts
+    command: ["node", "/app/server.mjs"]
+    init: true
+    environment:
+      WEBHOOKS: ${TEXTS_WEBHOOKS:-}
+      # A reply for an app on this computer leaves from inside the container.
+      LOCALHOST: host.docker.internal
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      - ./page.html:/app/page.html:ro
+    # Only for this computer: anyone who reaches it can read the texts.
+    ports:
+      - "127.0.0.1:${TEXTS_PORT:-8026}:8026"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - devnetwork
+    restart: unless-stopped
+
+networks:
+  devnetwork:
+    driver: bridge

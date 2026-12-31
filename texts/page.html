@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Texts</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box; }
+body { display: flex; flex-direction: column; height: 100dvh; margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #1c2430; background: #f3f5f7; }
+header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: #1c2430; color: #fff; }
+h1 { margin: 0; font-size: 18px; }
+header button { margin-left: auto; }
+header p { margin: 0; color: #b9c3cf; font-size: 13px; flex: 1; }
+main { display: grid; grid-template-columns: 300px 1fr; flex: 1; min-height: 0; }
+nav { overflow: auto; background: #fff; border-right: 1px solid #d9dfe5; }
+nav button { display: block; width: 100%; padding: 12px 20px; border: 0; border-bottom: 1px solid #e8ecf0; background: none; text-align: left; font: inherit; cursor: pointer; }
+nav button[aria-current] { background: #e4eefb; }
+nav span { display: block; overflow: hidden; color: #56616e; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#thread { flex: 1; overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.text { max-width: 440px; }
+.text div { padding: 10px 14px; border-radius: 14px; background: #fff; border: 1px solid #d9dfe5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.in { align-self: flex-end; }
+.in div { background: #1f6fd6; border-color: #1f6fd6; color: #fff; }
+.text small { display: block; margin-top: 3px; color: #56616e; }
+.text small.bad { color: #b3261e; font-weight: 600; }
+form { display: flex; gap: 8px; padding: 14px 20px; background: #fff; border-top: 1px solid #d9dfe5; }
+input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid #b9c3cf; border-radius: 8px; font: inherit; }
+form button, header button { padding: 8px 14px; border: 1px solid #b9c3cf; border-radius: 8px; background: #fff; color: #1c2430; font: inherit; cursor: pointer; }
+#note { margin: 0; padding: 0 20px 10px; background: #fff; color: #56616e; font-size: 13px; }
+#none { padding: 20px; color: #56616e; }
+[hidden] { display: none !important; }
+@media (max-width: 700px) { main { grid-template-columns: 1fr; grid-template-rows: 30vh 1fr; } header p { display: none; } }
+</style>
+</head>
+<body>
+<header><h1>Texts</h1><p>Caught on this computer. Nothing is sent to a real phone.</p><button id="clear">Delete all</button></header>
+<main>
+<nav id="people" aria-label="Conversations"></nav>
+<section>
+<p id="none">No text yet.</p>
+<div id="thread" aria-live="polite"></div>
+<form id="reply" hidden>
+<input name="body" aria-label="Reply as this person" placeholder="Reply as this person" autocomplete="off" required>
+<button>Reply</button><button type="button" data-word="STOP">STOP</button>
+</form>
+<p id="note" role="status"></p>
+</section>
+</main>
+<script type="module">
+const find = (id) => document.getElementById(id);
+const make = (tag, text, className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
+let messages = [], chosen, shown = "";
+const personOf = (message) => (message.direction === "out" ? message.to : message.from);
+const appOf = (message) => (message.direction === "out" ? message.from : message.to);
+const keyOf = (message) => `${personOf(message)} ${appOf(message)}`;
+
+/** The text with its links, never as HTML: apps write what they want in it. */
+function body(text) {
+  const box = make("div", "");
+  for (const part of text.split(/(https?:\/\/\S+)/)) {
+    if (/^https?:\/\//.test(part)) box.append(Object.assign(make("a", part), { href: part, target: "_blank", rel: "noreferrer" }));
+    else box.append(part);
+  }
+  return box;
+}
+
+function draw() {
+  const people = new Map();
+  for (const message of messages) if (!people.has(keyOf(message))) people.set(keyOf(message), message);
+  if (!people.has(chosen)) chosen = [...people.keys()][0];
+  find("people").replaceChildren(...[...people].map(([key, last]) => {
+    const button = make("button", "");
+    button.append(make("strong", personOf(last)), make("span", last.body));
+    if (key === chosen) button.setAttribute("aria-current", "true");
+    button.onclick = () => { chosen = key; find("note").textContent = ""; draw(); };
+    return button;
+  }));
+  const thread = messages.filter((message) => keyOf(message) === chosen).reverse();
+  find("thread").replaceChildren(...thread.map((message) => {
+    const box = make("div", "", `text ${message.direction}`);
+    const time = new Date(message.date).toLocaleTimeString();
+    const size = `${message.count} text${message.count > 1 ? "s" : ""}, ${message.length} of ${message.one}${message.isBasic ? "" : ", special letters"}`;
+    box.append(body(message.body), message.error ? make("small", `${time}. Refused: ${message.error}`, "bad") : make("small", `${time}. ${message.direction === "out" ? `From ${message.from}. ${size}` : "Reply"}`));
+    return box;
+  }));
+  find("thread").scrollTop = find("thread").scrollHeight;
+  find("none").hidden = messages.length > 0;
+  find("reply").hidden = messages.length === 0;
+}
+
+async function load() {
+  try {
+    const text = await (await fetch("/api/messages")).text();
+    if (text === shown) return;
+    shown = text;
+    messages = JSON.parse(text).messages;
+    draw();
+  } catch { /* It is restarting. */ }
+}
+
+async function reply(text) {
+  const [from, to] = chosen.split(" ");
+  const answer = await (await fetch("/api/replies", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ from, to, body: text }) })).json();
+  find("note").textContent = answer.message ?? `The app answered ${answer.app}.`;
+  await load();
+}
+
+find("reply").onsubmit = (event) => { event.preventDefault(); const { body } = event.target.elements; void reply(body.value); body.value = ""; };
+find("reply").querySelector("[data-word]").onclick = (event) => void reply(event.target.dataset.word);
+find("clear").onclick = async () => { await fetch("/api/messages", { method: "DELETE" }); await load(); };
+await load();
+setInterval(load, 2000);
+</script>
+</body>
+</html>
